@@ -59,6 +59,12 @@ export default defineConfig({
     server: {
         port: 5174,
         strictPort: true,
+        watch: {
+            // Ignore the Rust build output: while `cargo` compiles, files under
+            // src-tauri/target get locked (EBUSY) and crash Vite's file watcher,
+            // which kills the whole `tauri dev` run.
+            ignored: ['**/src-tauri/target/**', '**/node_modules/**', '**/.git/**'],
+        },
     },
 
     // Monaco Editor - using dynamic import

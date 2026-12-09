@@ -35,7 +35,6 @@ import {
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import { useConnection } from '../../context/ConnectionContext';
-import { useTheme } from '../../context/ThemeContext';
 import { Connection } from '../../types';
 import { WslIcon } from './WslIcon';
 
@@ -63,13 +62,9 @@ export const ConnectionManager: React.FC<ConnectionManagerProps> = ({
         refreshConnections
     } = useConnection();
     const { message } = App.useApp();
-    const { themeMode } = useTheme();
 
     const [searchTerm, setSearchTerm] = useState('');
     const [environmentFilter, setEnvironmentFilter] = useState<string[]>([]);
-
-    // Define border color based on theme
-    const borderColor = themeMode === 'dark' ? '#434343' : '#d9d9d9';
 
     // Filter connections based on search term and environment
     const filteredConnections = useMemo(() => {
@@ -128,6 +123,117 @@ export const ConnectionManager: React.FC<ConnectionManagerProps> = ({
         development: 'DEV',
         other: '',
     };
+
+    // Shared renderers used by both grid and list views
+    const renderTypeIcon = (item: Connection, size = 18) =>
+        item.connectionType === 'rdp'
+            ? <WindowsOutlined style={{ fontSize: size, color: '#0078d4' }} />
+            : item.connectionType === 'wsl'
+                ? <WslIcon size={size} />
+                : <LinuxOutlined style={{ fontSize: size, color: '#f57c00' }} />;
+
+    const renderSubtitle = (item: Connection) =>
+        item.connectionType === 'wsl'
+            ? (item.wslUser && item.wslUser !== 'default' && item.wslUser !== 'root'
+                ? `${item.wslUser}@${item.wslDistro || 'default'}`
+                : `${item.wslDistro || 'WSL2'} • localhost`)
+            : `${item.user}@${item.host}`;
+
+    const renderEnvBadge = (item: Connection) =>
+        item.environment && item.environment !== 'other' ? (
+            <Tag
+                color={envColorMap[item.environment] || 'default'}
+                style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px', fontWeight: 600, flexShrink: 0 }}
+            >
+                {envLabelMap[item.environment] || item.environment}
+            </Tag>
+        ) : null;
+
+    const renderTags = (item: Connection) => (
+        <>
+            {item.connectionType === 'wsl' && (
+                <Tag color="cyan" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px', fontWeight: 600 }}>
+                    WSL2
+                </Tag>
+            )}
+            {item.connectionType === 'wsl' && item.wslDistro && (
+                <Tag color="blue" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px' }}>
+                    {item.wslDistro}
+                </Tag>
+            )}
+            {item.connectionType === 'wsl' && item.containerEngine && item.containerEngine !== 'auto' && (
+                <Tag color="purple" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px' }}>
+                    {item.containerEngine.toUpperCase()}
+                </Tag>
+            )}
+            {item.tags?.map(tag => (
+                <Tag key={tag} style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
+                    #{tag}
+                </Tag>
+            ))}
+        </>
+    );
+
+    const renderActionButtons = (item: Connection, isActive: boolean) => (
+        <>
+            <Tooltip title={isActive ? t('common.disconnect') : t('common.connect')}>
+                <Button
+                    type="default"
+                    danger={isActive}
+                    size="small"
+                    icon={isActive
+                        ? <LogoutOutlined style={{ fontSize: 12 }} />
+                        : <LoginOutlined style={{ fontSize: 12 }} />
+                    }
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        if (isActive) {
+                            closeConnection(item.id);
+                        } else {
+                            handleConnect(item);
+                        }
+                    }}
+                    style={{ height: 24, padding: '0 8px', fontSize: 12 }}
+                >
+                    {isActive ? t('common.disconnect') : t('common.connect')}
+                </Button>
+            </Tooltip>
+            <Tooltip title={t('common.edit')}>
+                <Button
+                    size="small"
+                    icon={<EditOutlined style={{ fontSize: 12 }} />}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onClose();
+                        onEditConnection(item);
+                    }}
+                    style={{ height: 24, width: 24 }}
+                />
+            </Tooltip>
+            <Popconfirm
+                title={t('common.delete_connection')}
+                description={t('common.confirm_delete_connection', { name: item.name })}
+                onConfirm={(e) => {
+                    e?.stopPropagation();
+                    handleDelete(item.id);
+                }}
+                onCancel={(e) => e?.stopPropagation()}
+                okText={t('common.delete')}
+                cancelText={t('common.cancel')}
+                okButtonProps={{ danger: true }}
+            >
+                <Tooltip title={t('common.delete')}>
+                    <Button
+                        size="small"
+                        danger
+                        icon={<DeleteOutlined style={{ fontSize: 12 }} />}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ height: 24, width: 24 }}
+                    />
+                </Tooltip>
+            </Popconfirm>
+        </>
+    );
 
     const handleConnect = async (conn: Connection) => {
         if (conn.connectionType === 'rdp') {
@@ -218,157 +324,60 @@ export const ConnectionManager: React.FC<ConnectionManagerProps> = ({
                 />
             ) : (
                 <List
-                    grid={{ gutter: 12, xs: 1, sm: 2, md: 3, lg: 4, xl: 4, xxl: 5 }}
                     dataSource={filteredConnections}
                     renderItem={item => {
                         const isActive = activeConnectionIds.includes(item.id);
                         return (
-                            <List.Item>
-                                <div
-                                    style={{
-                                        border: `1px solid ${isActive ? '#1677ff' : borderColor}`,
-                                        borderRadius: 6,
-                                        padding: 10,
-                                        cursor: 'pointer',
-                                        background: isActive ? 'rgba(22, 119, 255, 0.05)' : 'var(--ant-color-bg-container)',
-                                        transition: 'all 0.3s',
-                                        height: '100%',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
-                                    }}
-                                    className="connection-card"
-                                    onMouseEnter={(e) => {
-                                        e.currentTarget.style.borderColor = '#1677ff';
-                                        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.15)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.borderColor = isActive ? '#1677ff' : borderColor;
-                                        e.currentTarget.style.boxShadow = '0 1px 2px rgba(0,0,0,0.06)';
-                                    }}
-                                    onDoubleClick={() => handleConnect(item)}
-                                >
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                            {item.connectionType === 'rdp'
-                                                ? <WindowsOutlined style={{ fontSize: 18, color: '#0078d4' }} />
-                                                : item.connectionType === 'wsl'
-                                                    ? <WslIcon size={18} />
-                                                    : <LinuxOutlined style={{ fontSize: 18, color: '#f57c00' }} />
-                                            }
-                                            <Space direction="vertical" size={0} style={{ rowGap: 0 }}>
-                                                <Text strong style={{ fontSize: 14, lineHeight: '1.2' }}>{item.name}</Text>
-                                                <Text type="secondary" style={{ fontSize: 11 }}>
-                                                    {item.connectionType === 'wsl'
-                                                        ? (item.wslUser && item.wslUser !== 'default' && item.wslUser !== 'root'
-                                                            ? `${item.wslUser}@${item.wslDistro || 'default'}`
-                                                            : `${item.wslDistro || 'WSL2'} • localhost`)
-                                                        : `${item.user}@${item.host}`
-                                                    }
-                                                </Text>
-                                            </Space>
+                            <List.Item
+                                style={{
+                                    padding: '6px 8px',
+                                    cursor: 'pointer',
+                                    borderRadius: 6,
+                                    transition: 'all 0.3s',
+                                    background: isActive ? 'rgba(22, 119, 255, 0.05)' : 'transparent',
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.currentTarget.style.background = isActive ? 'rgba(22, 119, 255, 0.08)' : 'var(--ant-color-bg-elevated, rgba(255,255,255,0.04))';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.currentTarget.style.background = isActive ? 'rgba(22, 119, 255, 0.05)' : 'transparent';
+                                }}
+                                onDoubleClick={() => handleConnect(item)}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
+                                    {renderTypeIcon(item)}
+                                    <div style={{ width: 240, flexShrink: 0, overflow: 'hidden' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                            {renderEnvBadge(item)}
+                                            <Text strong style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                                {item.name}
+                                            </Text>
+                                            {isActive && (
+                                                <Tag color="success" icon={<CheckCircleFilled />} style={{ margin: 0, fontSize: 10, lineHeight: '16px', flexShrink: 0 }}>
+                                                    {t('common.active')}
+                                                </Tag>
+                                            )}
                                         </div>
-                                        {isActive && (
-                                            <Tag color="success" icon={<CheckCircleFilled />} style={{ margin: 0, fontSize: 10, lineHeight: '18px' }}>
-                                                {t('common.active')}
-                                            </Tag>
-                                        )}
+                                        <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>
+                                            {renderSubtitle(item)}
+                                        </Text>
                                     </div>
-
-                                     {item.description && (
-                                        <div style={{ marginBottom: 6, flex: 1 }}>
-                                            <Typography.Paragraph type="secondary" style={{ fontSize: 11, marginBottom: 0, lineHeight: '1.4' }} ellipsis={{ rows: 2, tooltip: true }}>
-                                                {item.description}
-                                            </Typography.Paragraph>
-                                        </div>
-                                    )}
-
-                                    {/* Environment and Tags */}
-                                    <div style={{ marginBottom: 8, display: 'flex', flexWrap: 'wrap', gap: 4, minHeight: 18 }}>
-                                        {item.connectionType === 'wsl' && (
-                                            <Tag color="cyan" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px', fontWeight: 600 }}>
-                                                WSL2
-                                            </Tag>
-                                        )}
-                                        {item.connectionType === 'wsl' && item.wslDistro && (
-                                            <Tag color="blue" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px' }}>
-                                                {item.wslDistro}
-                                            </Tag>
-                                        )}
-                                        {item.connectionType === 'wsl' && item.containerEngine && item.containerEngine !== 'auto' && (
-                                            <Tag color="purple" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 6px' }}>
-                                                {item.containerEngine.toUpperCase()}
-                                            </Tag>
-                                        )}
-                                        {item.environment && item.environment !== 'other' && (
-                                            <Tag color={envColorMap[item.environment] || 'default'} style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px', fontWeight: 600 }}>
-                                                {envLabelMap[item.environment] || item.environment}
-                                            </Tag>
-                                        )}
-                                        {item.tags?.map(tag => (
-                                            <Tag key={tag} style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 4px' }}>
-                                                #{tag}
-                                            </Tag>
-                                        ))}
-                                    </div>
-
-                                    <div style={{ marginTop: 'auto', paddingTop: 8, borderTop: '1px solid var(--ant-color-border-secondary)', display: 'flex', justifyContent: 'flex-end', gap: 4 }}>
-                                        <Tooltip title={isActive ? t('common.disconnect') : t('common.connect')}>
-                                            <Button
-                                                type="default"
-                                                danger={isActive}
-                                                size="small"
-                                                icon={isActive
-                                                    ? <LogoutOutlined style={{ fontSize: 12 }} />
-                                                    : <LoginOutlined style={{ fontSize: 12 }} />
-                                                }
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    if (isActive) {
-                                                        closeConnection(item.id);
-                                                    } else {
-                                                        handleConnect(item);
-                                                    }
-                                                }}
-                                                style={{ height: 24, padding: '0 8px', fontSize: 12 }}
-                                            >
-                                                {isActive ? t('common.disconnect') : t('common.connect')}
-                                            </Button>
-                                        </Tooltip>
-                                        <Tooltip title={t('common.edit')}>
-                                            <Button
-                                                size="small"
-                                                icon={<EditOutlined style={{ fontSize: 12 }} />}
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    onClose();
-                                                    onEditConnection(item);
-                                                }}
-                                                style={{ height: 24, width: 24 }}
-                                            />
-                                        </Tooltip>
-                                        <Popconfirm
-                                            title={t('common.delete_connection')}
-                                            description={t('common.confirm_delete_connection', { name: item.name })}
-                                            onConfirm={(e) => {
-                                                e?.stopPropagation();
-                                                handleDelete(item.id);
-                                            }}
-                                            onCancel={(e) => e?.stopPropagation()}
-                                            okText={t('common.delete')}
-                                            cancelText={t('common.cancel')}
-                                            okButtonProps={{ danger: true }}
+                                    {item.description ? (
+                                        <Typography.Paragraph
+                                            type="secondary"
+                                            style={{ flex: 1, marginBottom: 0, fontSize: 11, minWidth: 0 }}
+                                            ellipsis={{ rows: 1, tooltip: true }}
                                         >
-                                            <Tooltip title={t('common.delete')}>
-                                                <Button
-                                                    size="small"
-                                                    danger
-                                                    icon={<DeleteOutlined style={{ fontSize: 12 }} />}
-                                                    onClick={(e) => e.stopPropagation()}
-                                                    style={{ height: 24, width: 24 }}
-                                                />
-                                            </Tooltip>
-                                        </Popconfirm>
+                                            {item.description}
+                                        </Typography.Paragraph>
+                                    ) : (
+                                        <div style={{ flex: 1 }} />
+                                    )}
+                                    <div style={{ display: 'flex', flexWrap: 'nowrap', gap: 4, flexShrink: 1, minWidth: 0, overflow: 'hidden' }}>
+                                        {renderTags(item)}
+                                    </div>
+                                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                                        {renderActionButtons(item, isActive)}
                                     </div>
                                 </div>
                             </List.Item>
