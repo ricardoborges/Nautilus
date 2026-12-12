@@ -1,6 +1,6 @@
 {
     "name": "nautilus-backend",
-    "version": "2.2.2",
+    "version": "2.3.0",
     "description": "Nautilus Backend Sidecar",
     "main": "dist/index.js",
     "type": "commonjs",

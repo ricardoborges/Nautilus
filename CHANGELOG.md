@@ -5,6 +5,20 @@ All notable changes to Nautilus are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-12
+
+### Added
+
+- **WSL2 connections.** Connect directly to a local WSL2 distribution, without SSH. Pick the distribution and an optional Linux user in the connection dialog; terminal, metrics, processes, cron and container management run natively in the distro. Windows only.
+- **WSL Containers (wslc) support.** The container dashboard can manage containers, images, volumes and networks through `wslc` as well as Docker.
+- **Containers grouped by stack.** Switch between a flat and a Compose stack view, and start, stop or restart every container in a stack at once.
+- **Remove unused images.** Images show whether they are in use, and all images not used by any container can be removed in one action.
+
+### Changed
+
+- **Compact connection list.** The connection manager now shows connections as a list instead of a grid of cards.
+- The Docker section is now labelled "Container".
+
 ## [2.2.2] - 2026-09-25
 
 ### Fixed
