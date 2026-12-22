@@ -595,8 +595,8 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     </>
                 )}
 
-                {/* Container Engine preference for WSL and SSH */}
-                {connectionType !== 'rdp' && (
+                {/* Container Engine preference (WSL only: wslc is local to this machine) */}
+                {connectionType === 'wsl' && (
                     <Form.Item
                         name="containerEngine"
                         label={

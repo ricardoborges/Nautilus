@@ -13,7 +13,6 @@ import {
     InfoCircleOutlined,
     BulbOutlined,
     GlobalOutlined,
-    ContainerOutlined,
     WindowsOutlined,
     LinuxOutlined,
     DatabaseOutlined,
@@ -21,7 +20,7 @@ import {
     ExportOutlined,
     ImportOutlined,
 } from '@ant-design/icons';
-import { Button, Dropdown, Modal, Space, Typography, Divider, Radio, Form, App, Select, Input, InputNumber, Popconfirm, Row, Col, Tag } from 'antd';
+import { Button, Dropdown, Modal, Space, Typography, Divider, Radio, Form, App, Select, InputNumber, Popconfirm, Row, Col, Tag } from 'antd';
 import { useTranslation } from 'react-i18next';
 import type { MenuProps } from 'antd';
 import { useTheme } from '../context/ThemeContext';
@@ -53,17 +52,6 @@ export const MainLayout: React.FC = () => {
     const [isConnectionManagerOpen, setIsConnectionManagerOpen] = useState(false);
     const [editingConnection, setEditingConnection] = useState<Connection | null>(null);
     const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-
-    // Docker stacks directory setting
-    const [stacksDirectory, setStacksDirectory] = useState<string>(() => {
-        return localStorage.getItem('nautilus_stacks_dir') || '/tmp/nautilus-stacks';
-    });
-
-    // Save stacks directory to localStorage when it changes
-    const handleStacksDirectoryChange = (value: string) => {
-        setStacksDirectory(value);
-        localStorage.setItem('nautilus_stacks_dir', value);
-    };
 
     // Terminal font setting
     const DEFAULT_TERMINAL_FONT = 'Consolas, monospace';
@@ -145,8 +133,6 @@ export const MainLayout: React.FC = () => {
                         key={connId}
                         connectionId={connId}
                         isVisible={connId === focusedConnectionId}
-                        stacksDirectory={stacksDirectory}
-                        onOpenSettings={openSettings}
                     />
                 ))}
             </div>
@@ -347,23 +333,6 @@ export const MainLayout: React.FC = () => {
                             </Form.Item>
                         </Col>
                     </Row>
-
-                    <Form.Item
-                        label={
-                            <Space>
-                                <ContainerOutlined />
-                                {t('settings.stacks_directory')}
-                            </Space>
-                        }
-                        help={t('settings.stacks_directory_help')}
-                        style={{ marginBottom: 16 }}
-                    >
-                        <Input
-                            value={stacksDirectory}
-                            onChange={(e) => handleStacksDirectoryChange(e.target.value)}
-                            placeholder="/tmp/nautilus-stacks"
-                        />
-                    </Form.Item>
 
                     <Row gutter={16}>
                         <Col span={16}>

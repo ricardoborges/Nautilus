@@ -265,7 +265,6 @@ export interface DockerNetwork {
 export interface DockerStack {
     name: string;
     type: string;
-    control: string;
     created: string;
 }
 
@@ -449,8 +448,6 @@ export interface SSMAPI {
     dockerImagePrune: (connectionId: string, engine?: 'docker' | 'wslc') => Promise<{ success: boolean; output?: string }>;
     dockerVolumeAction: (connectionId: string, volumeName: string, action: 'remove') => Promise<void>;
     dockerNetworkAction: (connectionId: string, networkId: string, action: 'remove') => Promise<void>;
-    dockerDeployStack: (connectionId: string, stackName: string, composeContent: string, stacksDirectory: string) => Promise<void>;
-    dockerConvertRun: (connectionId: string, dockerRunCommand: string) => Promise<string>;
     dockerExecTerminal: (connectionId: string, terminalId: string, containerId: string, cols?: number, rows?: number) => Promise<void>;
     dockerStats: (connectionId: string, engine?: 'docker' | 'wslc') => Promise<DockerStatItem[]>;
 

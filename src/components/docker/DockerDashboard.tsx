@@ -54,10 +54,8 @@ import {
     PoweroffOutlined,
     AppstoreOutlined,
     ContainerOutlined,
-    RocketOutlined,
     CodeOutlined,
 } from '@ant-design/icons';
-import { NewDeployModal } from './NewDeployModal';
 import { DockerExecModal } from './DockerExecModal';
 import type { DockerContainer, DockerImage, DockerVolume, DockerNetwork, DockerStack } from '../../types';
 
@@ -349,14 +347,10 @@ const QuickActions: React.FC<{
 
 interface DockerDashboardProps {
     connectionId?: string;
-    stacksDirectory?: string;
-    onOpenSettings?: () => void;
 }
 
 export const DockerDashboard: React.FC<DockerDashboardProps> = ({
     connectionId: propConnectionId,
-    stacksDirectory = '/tmp/nautilus-stacks',
-    onOpenSettings
 }) => {
     const { t } = useTranslation();
     const { token } = theme.useToken();
@@ -412,7 +406,6 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
     // Stacks state
     const [stacks, setStacks] = useState<DockerStack[]>([]);
     const [stacksLoading, setStacksLoading] = useState(false);
-    const [selectedStacks, setSelectedStacks] = useState<string[]>([]);
     const [stackSearchText, setStackSearchText] = useState('');
 
     // Docker permission error state
@@ -424,9 +417,6 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
     const [logsLoading, setLogsLoading] = useState(false);
     const [logsContainerName, setLogsContainerName] = useState('');
     const [logsContainerId, setLogsContainerId] = useState('');
-
-    // New Deploy modal state
-    const [deployModalOpen, setDeployModalOpen] = useState(false);
 
     // Exec terminal modal state
     const [execContainer, setExecContainer] = useState<{ id: string; name: string } | null>(null);
@@ -1020,13 +1010,6 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
             stack.type.toLowerCase().includes(search)
         );
     }, [stacks, stackSearchText]);
-
-    // Handle bulk remove selected stacks (placeholder - would need backend support)
-    const removeSelectedStacks = async () => {
-        if (selectedStacks.length === 0) return;
-        messageApi.info(t('docker.stack_remove_not_implemented'));
-        setSelectedStacks([]);
-    };
 
     const openLogs = async (containerId: string, containerName: string) => {
         if (!activeConnectionId) return;
@@ -1660,20 +1643,6 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
             render: (type: string) => <Text>{type}</Text>,
         },
         {
-            title: t('docker.control'),
-            dataIndex: 'control',
-            key: 'control',
-            width: 120,
-            render: (control: string) => (
-                <Space size={4}>
-                    <Text>{control}</Text>
-                    <Tooltip title={t('docker.limited_control_desc')}>
-                        <ExclamationCircleOutlined style={{ color: '#faad14', fontSize: 12 }} />
-                    </Tooltip>
-                </Space>
-            ),
-        },
-        {
             title: t('docker.created'),
             dataIndex: 'created',
             key: 'created',
@@ -1688,7 +1657,7 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
     ];
 
     // Toolbar buttons for bulk actions (Portainer style)
-    const ContainerToolbar = () => (
+    const containerToolbar = (
         <div style={{
             display: 'flex',
             justifyContent: 'space-between',
@@ -1794,62 +1763,38 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
 
     return (
         <div style={{ padding: 16, height: '100%', overflow: 'auto' }}>
-            {/* Top Toolbar: Engine Selector & Deploy Button */}
-            <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 16,
-                flexWrap: 'wrap',
-                gap: 12,
-            }}>
-                <Space size={8} align="center">
-                    {availableEngines && availableEngines.length > 1 ? (
-                        <Segmented
-                            value={currentEngine || 'docker'}
-                            onChange={(val) => handleEngineChange(val as 'docker' | 'wslc')}
-                            options={[
-                                {
-                                    label: (
-                                        <Space size={6}>
-                                            <span>🐳 Docker</span>
-                                            <Tag style={{ margin: 0, fontSize: 10 }}>{dockerCount}</Tag>
-                                        </Space>
-                                    ),
-                                    value: 'docker'
-                                },
-                                {
-                                    label: (
-                                        <Space size={6}>
-                                            <span>🪟 WSL Containers</span>
-                                            <Tag color="cyan" style={{ margin: 0, fontSize: 10 }}>{wslcCount}</Tag>
-                                        </Space>
-                                    ),
-                                    value: 'wslc'
-                                }
-                            ]}
-                        />
-                    ) : currentEngine === 'wslc' ? (
-                        <Tag color="cyan" icon={<CodeOutlined />} style={{ padding: '4px 10px', fontSize: 13 }}>
-                            WSL Containers (wslc)
-                        </Tag>
-                    ) : null}
-                </Space>
-
-                <Button
-                    type="primary"
-                    icon={<RocketOutlined />}
-                    onClick={() => setDeployModalOpen(true)}
-                    size="large"
-                    style={{
-                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                        border: 'none',
-                        boxShadow: '0 4px 15px rgba(102, 126, 234, 0.4)',
-                    }}
-                >
-                    {t('docker.deploy.new_deploy')}
-                </Button>
-            </div>
+            {/* Engine selector (WSL connections only) */}
+            {availableEngines && availableEngines.length > 1 ? (
+                <Segmented
+                    style={{ marginBottom: 16 }}
+                    value={currentEngine || 'docker'}
+                    onChange={(val) => handleEngineChange(val as 'docker' | 'wslc')}
+                    options={[
+                        {
+                            label: (
+                                <Space size={6}>
+                                    <span>🐳 Docker</span>
+                                    <Tag style={{ margin: 0, fontSize: 10 }}>{dockerCount}</Tag>
+                                </Space>
+                            ),
+                            value: 'docker'
+                        },
+                        {
+                            label: (
+                                <Space size={6}>
+                                    <span>🪟 WSL Containers</span>
+                                    <Tag color="cyan" style={{ margin: 0, fontSize: 10 }}>{wslcCount}</Tag>
+                                </Space>
+                            ),
+                            value: 'wslc'
+                        }
+                    ]}
+                />
+            ) : currentEngine === 'wslc' ? (
+                <Tag color="cyan" icon={<CodeOutlined />} style={{ padding: '4px 10px', fontSize: 13, marginBottom: 16 }}>
+                    WSL Containers (wslc)
+                </Tag>
+            ) : null}
 
             {/* Statistics */}
             <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
@@ -1910,7 +1855,7 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
                             ),
                             children: (
                                 <>
-                                    <ContainerToolbar />
+                                    {containerToolbar}
                                     {loading && containers.length === 0 ? (
                                         <div style={{ textAlign: 'center', padding: 48 }}>
                                             <Spin size="large" />
@@ -2270,20 +2215,9 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
                                         />
                                         <Space>
                                             <Button
-                                                danger
-                                                icon={<DeleteOutlined />}
-                                                disabled={selectedStacks.length === 0}
-                                                onClick={removeSelectedStacks}
-                                            >
-                                                {t('docker.remove')} {selectedStacks.length > 0 && `(${selectedStacks.length})`}
-                                            </Button>
-                                            <Button
                                                 type="primary"
                                                 icon={<ReloadOutlined />}
-                                                onClick={() => {
-                                                    setSelectedStacks([]);
-                                                    loadStacks();
-                                                }}
+                                                onClick={() => loadStacks()}
                                                 loading={stacksLoading}
                                             >
                                                 {t('common.refresh')}
@@ -2309,10 +2243,6 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
                                             rowKey="name"
                                             size="middle"
                                             loading={stacksLoading}
-                                            rowSelection={{
-                                                selectedRowKeys: selectedStacks,
-                                                onChange: (keys) => setSelectedStacks(keys as string[]),
-                                            }}
                                             pagination={{
                                                 pageSize: 10,
                                                 showSizeChanger: true,
@@ -2376,20 +2306,6 @@ export const DockerDashboard: React.FC<DockerDashboardProps> = ({
                 )}
             </Modal>
 
-            {/* New Deploy Modal */}
-            {activeConnectionId && (
-                <NewDeployModal
-                    open={deployModalOpen}
-                    onClose={() => setDeployModalOpen(false)}
-                    connectionId={activeConnectionId}
-                    stacksDirectory={stacksDirectory}
-                    onOpenSettings={onOpenSettings}
-                    onDeploySuccess={() => {
-                        loadContainers();
-                        loadStacks();
-                    }}
-                />
-            )}
             {/* Docker Exec Modal */}
             {activeConnectionId && (
                 <DockerExecModal

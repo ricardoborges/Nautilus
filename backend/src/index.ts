@@ -75,6 +75,10 @@ async function resolveContainerEngine(
     runner: CommandRunner,
     requestedEngine?: ContainerEngine
 ): Promise<ContainerEngine | null> {
+    // wslc runs on the local machine, so it only applies to WSL connections.
+    // Remote hosts always use Docker, even if 'wslc' was saved or requested.
+    if (conn.connectionType !== 'wsl') return 'docker';
+
     if (requestedEngine) {
         connectionContainerEngine.set(conn.id, requestedEngine);
         return requestedEngine;
@@ -106,15 +110,13 @@ async function resolveContainerEngine(
     // Check availability of WSLC
     let wslcAvailable = false;
     let wslcCount = 0;
-    if (conn.connectionType === 'wsl' || process.platform === 'win32') {
-        try {
-            if (await isWslcAvailable()) {
-                wslcAvailable = true;
-                const containers = await wslcListContainersWithIps();
-                wslcCount = containers.length;
-            }
-        } catch {}
-    }
+    try {
+        if (await isWslcAvailable()) {
+            wslcAvailable = true;
+            const containers = await wslcListContainersWithIps();
+            wslcCount = containers.length;
+        }
+    } catch {}
 
     // Smart default selection:
     // If WSLC has containers and Docker has 0 containers, prefer WSLC!
@@ -942,7 +944,8 @@ const handlers: HandlerRegistry = {
             let wslcVersion = 'unknown';
             let wslcContainersCount = 0;
 
-            if (conn.connectionType === 'wsl' || process.platform === 'win32') {
+            // wslc is local to this machine: never offer it on remote connections
+            if (conn.connectionType === 'wsl') {
                 try {
                     wslcAvailable = await isWslcAvailable();
                     if (wslcAvailable) {
@@ -1587,7 +1590,6 @@ const handlers: HandlerRegistry = {
                 const stacks = Array.from(projectsMap.values()).map(stack => ({
                     name: stack.name,
                     type: 'Compose',
-                    control: 'Limited',
                     created: stack.created,
                 }));
                 return stacks;
@@ -1618,86 +1620,12 @@ const handlers: HandlerRegistry = {
             const stacks = Array.from(projectsMap.values()).map(stack => ({
                 name: stack.name,
                 type: 'Compose',
-                control: 'Limited',
                 created: stack.created,
             }));
 
             return stacks;
         } finally {
             runner.dispose?.();
-        }
-    },
-
-    'ssm:docker:deployStack': async (args) => {
-        const { connectionId, stackName, composeContent, stacksDirectory } = args as {
-            connectionId: string;
-            stackName: string;
-            composeContent: string;
-            stacksDirectory: string;
-        };
-
-        if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(stackName)) {
-            throw new Error('Invalid stack name. Use alphanumeric characters, hyphens, and underscores only.');
-        }
-
-        const baseDir = stacksDirectory || '/tmp/nautilus-stacks';
-        if (!/^\/[a-zA-Z0-9_./-]*$/.test(baseDir) || baseDir.includes('..')) {
-            throw new Error('Invalid stacks directory. Use a plain absolute path.');
-        }
-
-        if (typeof composeContent !== 'string') {
-            throw new Error('Invalid compose content');
-        }
-
-        const conn = await connectionManager.get(connectionId);
-        if (!conn) throw new Error('Connection not found');
-        const runner = await getCommandRunner(conn);
-        try {
-            const stackDir = `${baseDir.replace(/\/+$/, '')}/${stackName}`;
-            const quotedStackDir = escapeShellArg(stackDir);
-            await runner.exec(`mkdir -p ${quotedStackDir}`);
-
-            const eof = `NAUTILUS_EOF_${crypto.randomBytes(12).toString('hex')}`;
-            await runner.exec(`cat > ${escapeShellArg(`${stackDir}/docker-compose.yml`)} << '${eof}'
-${composeContent}
-${eof}`);
-
-            const quotedStackName = escapeShellArg(stackName);
-            const composeCmd = `cd ${quotedStackDir} && (docker compose -p ${quotedStackName} up -d 2>&1 || docker-compose -p ${quotedStackName} up -d 2>&1)`;
-            const result = await runner.exec(composeCmd);
-
-            const output = result.stdout || result.stderr || '';
-            if (output.toLowerCase().includes('error') && !output.toLowerCase().includes('pulling') && !output.toLowerCase().includes('created') && !output.toLowerCase().includes('started')) {
-                throw new Error(output);
-            }
-
-            return { success: true, output: result.stdout };
-        } finally {
-            runner.dispose?.();
-        }
-    },
-
-    'ssm:docker:convertRun': async (args) => {
-        const { connectionId, dockerRunCommand } = args as {
-            connectionId: string;
-            dockerRunCommand: string;
-        };
-
-        // Validate that it's a docker run command
-        const trimmed = dockerRunCommand.trim().toLowerCase();
-        if (!trimmed.startsWith('docker run') && !trimmed.startsWith('docker container run')) {
-            throw new Error('Invalid docker run command');
-        }
-
-        try {
-            // Use composerize to convert docker run to compose
-            // eslint-disable-next-line @typescript-eslint/no-var-requires
-            const composerize = require('composerize');
-            const composeYaml = composerize(dockerRunCommand);
-            return composeYaml;
-        } catch (error) {
-            const err = error as Error;
-            throw new Error(`Failed to convert docker run command: ${err.message}`);
         }
     },
 

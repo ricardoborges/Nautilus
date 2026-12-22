@@ -45,15 +45,11 @@ type TabKey = 'dashboard' | 'terminal' | 'files' | 'env' | 'services' | 'logs' |
 interface ConnectionPaneProps {
     connectionId: string;
     isVisible: boolean;
-    stacksDirectory: string;
-    onOpenSettings: () => void;
 }
 
 export const ConnectionPane: React.FC<ConnectionPaneProps> = ({
     connectionId,
     isVisible,
-    stacksDirectory,
-    onOpenSettings,
 }) => {
     const { t } = useTranslation();
     const { themeMode } = useTheme();
@@ -243,11 +239,7 @@ export const ConnectionPane: React.FC<ConnectionPaneProps> = ({
                     <CronManager connectionId={connectionId} />
                 </div>
                 <div style={tabStyle('docker')}>
-                    <DockerDashboard
-                        connectionId={connectionId}
-                        stacksDirectory={stacksDirectory}
-                        onOpenSettings={onOpenSettings}
-                    />
+                    <DockerDashboard connectionId={connectionId} />
                 </div>
             </Content>
         </Layout>
