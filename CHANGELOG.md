@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-22
+
 ### Removed
 
 - **New Deploy.** The stack editor, the `docker run` converter and the Stacks Directory setting are gone, along with the non-functional Remove button and the Control column in the Stacks tab. Existing stacks and files on servers are not touched.

@@ -1736,7 +1736,7 @@ dependencies = [
 
 [[package]]
 name = "nautilus"
-version = "2.3.0"
+version = "3.0.0"
 dependencies = [
  "getrandom 0.2.16",
  "log",
